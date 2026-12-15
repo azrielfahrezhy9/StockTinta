@@ -1,0 +1,8 @@
+{
+  "name": "Remix TintaStok",
+  "description": "Aplikasi inventaris tinta printer untuk memantau ketersediaan stok dan estimasi jumlah halaman cetak secara real-time.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

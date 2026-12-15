@@ -1,0 +1,317 @@
+{
+  "entities": {
+    "InkCartridge": {
+      "title": "InkCartridge",
+      "description": "Printer ink bottle or cartridge inventory item with stock count, multi-unit conversion, batch & expiry FEFO tracking, warehouse location, serial numbers, barcode/SKU, rack location, thumbnail photo, and Admin-only unit cost.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "brand": { "type": "string", "description": "Printer or ink brand name." },
+        "printerModel": { "type": "string", "description": "Printer series or model name." },
+        "inkCode": { "type": "string", "description": "Ink bottle or cartridge code." },
+        "colorType": { "type": "string", "enum": ["BLACK", "CYAN", "MAGENTA", "YELLOW", "PHOTO_BLACK", "TRICOLOR", "OTHER"] },
+        "inkType": { "type": "string", "enum": ["PIGMENT", "DYE", "OTHER"] },
+        "division": { "type": "string", "description": "Office division or department." },
+        "barcodeSku": { "type": "string", "description": "Barcode or QR SKU identifier." },
+        "rackLocation": { "type": "string", "description": "Physical storage rack code." },
+        "warehouseName": { "type": "string", "description": "Warehouse or branch location name." },
+        "serialNumbersJson": { "type": "string", "description": "JSON array of unique serial numbers per unit." },
+        "photoBase64": { "type": "string", "description": "Compressed JPEG thumbnail in Base64." },
+        "unitPriceIdr": { "type": "integer", "description": "Admin-only unit price in IDR." },
+        "stockBottles": { "type": "integer", "description": "Number of spare base units in stock." },
+        "currentLevelPercent": { "type": "integer", "description": "Remaining ink percentage (0-100) in active tank." },
+        "capacityMl": { "type": "integer", "description": "Volume per unit in mL." },
+        "yieldPagesPerUnit": { "type": "integer", "description": "Rated printable pages at 5% coverage." },
+        "lowStockThreshold": { "type": "integer", "description": "Low-stock alert threshold." },
+        "sheetRowId": { "type": "integer", "description": "Spreadsheet row index if synced." },
+        "extraSummary": { "type": "string", "description": "Extra columns summary." },
+        "notes": { "type": "string", "description": "Optional remarks." },
+        "baseUnitName": { "type": "string", "description": "Smallest unit label (e.g., Botol, Pcs)." },
+        "packUnitName": { "type": "string", "description": "Outer pack unit label (e.g., Dus, Box)." },
+        "unitsPerPack": { "type": "integer", "description": "Conversion factor from pack unit to base unit." },
+        "batchCode": { "type": "string", "description": "Production batch or lot number." },
+        "expiryDateMillis": { "type": "integer", "description": "Expiry date in UTC epoch milliseconds (0 if none)." },
+        "supplierId": { "type": "string", "description": "Linked supplier document ID." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "brand", "printerModel", "inkCode", "colorType",
+        "stockBottles", "currentLevelPercent", "capacityMl", "yieldPagesPerUnit",
+        "lowStockThreshold", "createdAt", "updatedAt"
+      ]
+    },
+    "PrintJobLog": {
+      "title": "PrintJobLog",
+      "description": "Immutable audit log entry recording all stock movements, transfers, loans, bundles, returns, restores, opname, and print deductions.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "inkId": { "type": "string" },
+        "inkLabel": { "type": "string" },
+        "actionType": {
+          "type": "string",
+          "enum": ["PRINT", "RESTOCK", "REPLACE_CARTRIDGE", "ADJUST", "DAMAGED", "OPNAME", "TRANSFER", "LOAN", "RETURN", "BUNDLE", "SUPPLIER_RETURN", "RESTORE"]
+        },
+        "pagesCount": { "type": "integer" },
+        "coveragePercent": { "type": "integer" },
+        "deltaBottles": { "type": "integer" },
+        "deltaPercent": { "type": "integer" },
+        "reason": { "type": "string" },
+        "actorName": { "type": "string" },
+        "actorRole": { "type": "string", "enum": ["ADMIN", "STAFF"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "inkId", "inkLabel", "actionType", "pagesCount", "coveragePercent", "deltaBottles", "deltaPercent", "createdAt"]
+    },
+    "WorkspaceMember": {
+      "title": "WorkspaceMember",
+      "description": "Admin-managed role assignment record enforcing RBAC (ADMIN vs STAFF).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "role": { "type": "string", "enum": ["ADMIN", "STAFF"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "email", "role", "createdAt", "updatedAt"]
+    },
+    "StockOutRequest": {
+      "title": "StockOutRequest",
+      "description": "Outgoing stock request awaiting Admin/Kepala Gudang approval before deducting inventory.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "inkId": { "type": "string" },
+        "inkLabel": { "type": "string" },
+        "requestedBottles": { "type": "integer" },
+        "reason": { "type": "string" },
+        "requesterUid": { "type": "string" },
+        "requesterName": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "APPROVED", "REJECTED"] },
+        "reviewedByName": { "type": "string" },
+        "reviewNote": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "inkId", "inkLabel", "requestedBottles", "requesterUid", "requesterName", "status", "createdAt", "updatedAt"]
+    },
+    "Supplier": {
+      "title": "Supplier",
+      "description": "Supplier contact record for ink procurement and purchase order generation.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "contactPerson": { "type": "string" },
+        "phone": { "type": "string" },
+        "email": { "type": "string" },
+        "address": { "type": "string" },
+        "leadTimeDays": { "type": "integer" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "leadTimeDays", "createdAt", "updatedAt"]
+    },
+    "PurchaseOrder": {
+      "title": "PurchaseOrder",
+      "description": "Draft or active purchase order linked to a supplier that atomically adds stock when marked RECEIVED.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "poNumber": { "type": "string" },
+        "supplierId": { "type": "string" },
+        "supplierName": { "type": "string" },
+        "supplierPhone": { "type": "string" },
+        "status": { "type": "string", "enum": ["DRAFT", "ORDERED", "RECEIVED", "CANCELLED"] },
+        "itemsJson": { "type": "string" },
+        "totalBottles": { "type": "integer" },
+        "totalEstimatedCostIdr": { "type": "integer" },
+        "notes": { "type": "string" },
+        "createdByName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "poNumber", "supplierName", "status", "itemsJson", "totalBottles", "totalEstimatedCostIdr", "createdAt", "updatedAt"]
+    },
+    "WarehouseLocation": {
+      "title": "WarehouseLocation",
+      "description": "Warehouse, branch, or room definition for multi-location stock management.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "code": { "type": "string" },
+        "address": { "type": "string" },
+        "defaultLocation": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "code", "defaultLocation", "createdAt", "updatedAt"]
+    },
+    "StockTransfer": {
+      "title": "StockTransfer",
+      "description": "Immutable transfer log recording movement of stock across warehouses or rooms.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "sourceInkId": { "type": "string" },
+        "targetInkId": { "type": "string" },
+        "inkLabel": { "type": "string" },
+        "fromWarehouse": { "type": "string" },
+        "toWarehouse": { "type": "string" },
+        "qtyBottles": { "type": "integer" },
+        "serialNumbers": { "type": "string" },
+        "notes": { "type": "string" },
+        "actorName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "sourceInkId", "targetInkId", "inkLabel", "fromWarehouse", "toWarehouse", "qtyBottles", "createdAt"]
+    },
+    "ItemLoan": {
+      "title": "ItemLoan",
+      "description": "Temporary staff or division borrowing and return record with due date tracking.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "inkId": { "type": "string" },
+        "inkLabel": { "type": "string" },
+        "borrowerName": { "type": "string" },
+        "borrowerDivision": { "type": "string" },
+        "qtyBottles": { "type": "integer" },
+        "serialNumbers": { "type": "string" },
+        "status": { "type": "string", "enum": ["BORROWED", "RETURNED"] },
+        "dueDateMillis": { "type": "integer" },
+        "returnedAtMillis": { "type": "integer" },
+        "notes": { "type": "string" },
+        "actorName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "inkId", "inkLabel", "borrowerName", "qtyBottles", "status", "dueDateMillis", "returnedAtMillis", "createdAt", "updatedAt"]
+    },
+    "ProductBundle": {
+      "title": "ProductBundle",
+      "description": "Product kit/bundle definition linking multiple ink components for atomic deduction.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "bundleSku": { "type": "string" },
+        "itemsJson": { "type": "string" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "itemsJson", "createdAt", "updatedAt"]
+    },
+    "DeletedInventoryItem": {
+      "title": "DeletedInventoryItem",
+      "description": "30-day soft-delete Recycle Bin snapshot allowing restoration of deleted items.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "originalInkId": { "type": "string" },
+        "inkLabel": { "type": "string" },
+        "inkSnapshotJson": { "type": "string" },
+        "deletedByName": { "type": "string" },
+        "deletedAtMillis": { "type": "integer" },
+        "expiresAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "originalInkId", "inkLabel", "inkSnapshotJson", "deletedAtMillis", "expiresAtMillis", "createdAt"]
+    },
+    "BadStockRecord": {
+      "title": "BadStockRecord",
+      "description": "Quarantined damaged/expired stock and supplier return replacement lifecycle record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "inkId": { "type": "string" },
+        "inkLabel": { "type": "string" },
+        "supplierId": { "type": "string" },
+        "supplierName": { "type": "string" },
+        "qtyBottles": { "type": "integer" },
+        "conditionType": { "type": "string", "enum": ["DAMAGED", "EXPIRED", "RETURN_TO_SUPPLIER", "REPLACED_BY_SUPPLIER"] },
+        "status": { "type": "string", "enum": ["QUARANTINE", "RETURNED_VENDOR", "REPLACED", "WRITTEN_OFF"] },
+        "reason": { "type": "string" },
+        "actorName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "inkId", "inkLabel", "qtyBottles", "conditionType", "status", "createdAt", "updatedAt"]
+    },
+    "ShiftProfile": {
+      "title": "ShiftProfile",
+      "description": "Quick PIN shift operator profile for fast multi-staff switching on shared warehouse devices.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "staffName": { "type": "string" },
+        "role": { "type": "string", "enum": ["ADMIN", "STAFF"] },
+        "pinHash": { "type": "string" },
+        "activeShift": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "staffName", "role", "pinHash", "activeShift", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/inks/{inkId}": {
+      "schema": { "$ref": "#/entities/InkCartridge" },
+      "description": "User-owned printer ink inventory records."
+    },
+    "/users/{userId}/print_logs/{logId}": {
+      "schema": { "$ref": "#/entities/PrintJobLog" },
+      "description": "User-owned immutable audit logs."
+    },
+    "/users/{userId}/stock_requests/{requestId}": {
+      "schema": { "$ref": "#/entities/StockOutRequest" },
+      "description": "Outgoing stock requests requiring Admin approval before stock deduction."
+    },
+    "/users/{userId}/suppliers/{supplierId}": {
+      "schema": { "$ref": "#/entities/Supplier" },
+      "description": "Vendor and supplier contacts for procurement."
+    },
+    "/users/{userId}/purchase_orders/{poId}": {
+      "schema": { "$ref": "#/entities/PurchaseOrder" },
+      "description": "Purchase orders linked to suppliers."
+    },
+    "/users/{userId}/warehouses/{warehouseId}": {
+      "schema": { "$ref": "#/entities/WarehouseLocation" },
+      "description": "Multi-warehouse and storage branch locations."
+    },
+    "/users/{userId}/stock_transfers/{transferId}": {
+      "schema": { "$ref": "#/entities/StockTransfer" },
+      "description": "Audit records of stock transfers across warehouses."
+    },
+    "/users/{userId}/item_loans/{loanId}": {
+      "schema": { "$ref": "#/entities/ItemLoan" },
+      "description": "Temporary staff/division equipment and ink loans."
+    },
+    "/users/{userId}/bundles/{bundleId}": {
+      "schema": { "$ref": "#/entities/ProductBundle" },
+      "description": "Kitting and bundle recipes for multi-item issuance."
+    },
+    "/users/{userId}/recycle_bin/{trashId}": {
+      "schema": { "$ref": "#/entities/DeletedInventoryItem" },
+      "description": "30-day soft-delete Recycle Bin snapshots."
+    },
+    "/users/{userId}/bad_stock/{recordId}": {
+      "schema": { "$ref": "#/entities/BadStockRecord" },
+      "description": "Quarantined bad stock and supplier return tracking."
+    },
+    "/users/{userId}/shift_profiles/{profileId}": {
+      "schema": { "$ref": "#/entities/ShiftProfile" },
+      "description": "Quick PIN shift operator profiles."
+    },
+    "/workspace_members/{memberUid}": {
+      "schema": { "$ref": "#/entities/WorkspaceMember" },
+      "description": "Admin-managed RBAC role assignments."
+    }
+  }
+}

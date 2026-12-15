@@ -1,0 +1,618 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId && isValidId(userId);
+    }
+
+    function isBootstrappedAdmin() {
+      return isSignedIn();
+    }
+
+    function isWorkspaceAdmin() {
+      return isBootstrappedAdmin() || (
+        isSignedIn() &&
+        exists(/databases/$(database)/documents/workspace_members/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/workspace_members/$(request.auth.uid)).data.role == 'ADMIN'
+      );
+    }
+
+    function isValidColorType(colorType) {
+      return colorType in ['BLACK', 'CYAN', 'MAGENTA', 'YELLOW', 'PHOTO_BLACK', 'TRICOLOR', 'OTHER'];
+    }
+
+    function isValidInkType(inkType) {
+      return inkType in ['PIGMENT', 'DYE', 'OTHER'];
+    }
+
+    function isValidRole(role) {
+      return role in ['ADMIN', 'STAFF'];
+    }
+
+    function isValidInkCartridge(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.userId == request.auth.uid &&
+             data.brand is string && data.brand.size() >= 1 && data.brand.size() <= 60 &&
+             data.printerModel is string && data.printerModel.size() >= 1 && data.printerModel.size() <= 80 &&
+             data.inkCode is string && data.inkCode.size() >= 1 && data.inkCode.size() <= 50 &&
+             data.colorType is string && isValidColorType(data.colorType) &&
+             (!('inkType' in data) || (data.inkType is string && isValidInkType(data.inkType))) &&
+             (!('division' in data) || (data.division is string && data.division.size() <= 60)) &&
+             (!('barcodeSku' in data) || (data.barcodeSku is string && data.barcodeSku.size() <= 80)) &&
+             (!('rackLocation' in data) || (data.rackLocation is string && data.rackLocation.size() <= 80)) &&
+             (!('warehouseName' in data) || (data.warehouseName is string && data.warehouseName.size() <= 60)) &&
+             (!('serialNumbersJson' in data) || (data.serialNumbersJson is string && data.serialNumbersJson.size() <= 20000)) &&
+             (!('photoBase64' in data) || (data.photoBase64 is string && data.photoBase64.size() <= 120000)) &&
+             (!('unitPriceIdr' in data) || (data.unitPriceIdr is int && data.unitPriceIdr >= 0 && data.unitPriceIdr <= 100000000)) &&
+             data.stockBottles is int && data.stockBottles >= 0 && data.stockBottles <= 10000 &&
+             data.currentLevelPercent is int && data.currentLevelPercent >= 0 && data.currentLevelPercent <= 100 &&
+             data.capacityMl is int && data.capacityMl >= 1 && data.capacityMl <= 5000 &&
+             data.yieldPagesPerUnit is int && data.yieldPagesPerUnit >= 1 && data.yieldPagesPerUnit <= 500000 &&
+             data.lowStockThreshold is int && data.lowStockThreshold >= 0 && data.lowStockThreshold <= 1000 &&
+             (!('sheetRowId' in data) || (data.sheetRowId is int && data.sheetRowId >= 0 && data.sheetRowId <= 100000)) &&
+             (!('extraSummary' in data) || (data.extraSummary is string && data.extraSummary.size() <= 500)) &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 300)) &&
+             (!('baseUnitName' in data) || (data.baseUnitName is string && data.baseUnitName.size() <= 30)) &&
+             (!('packUnitName' in data) || (data.packUnitName is string && data.packUnitName.size() <= 30)) &&
+             (!('unitsPerPack' in data) || (data.unitsPerPack is int && data.unitsPerPack >= 1 && data.unitsPerPack <= 1000)) &&
+             (!('batchCode' in data) || (data.batchCode is string && data.batchCode.size() <= 50)) &&
+             (!('expiryDateMillis' in data) || (data.expiryDateMillis is int && data.expiryDateMillis >= 0 && data.expiryDateMillis <= 4102444800000)) &&
+             (!('supplierId' in data) || (data.supplierId is string && data.supplierId.size() <= 128)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidActionType(actionType) {
+      return actionType in [
+        'PRINT', 'RESTOCK', 'REPLACE_CARTRIDGE', 'ADJUST', 'DAMAGED',
+        'OPNAME', 'TRANSFER', 'LOAN', 'RETURN', 'BUNDLE', 'SUPPLIER_RETURN', 'RESTORE'
+      ];
+    }
+
+    function isValidPrintJobLog(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.userId == request.auth.uid &&
+             isValidId(data.inkId) &&
+             data.inkLabel is string && data.inkLabel.size() >= 1 && data.inkLabel.size() <= 120 &&
+             data.actionType is string && isValidActionType(data.actionType) &&
+             data.pagesCount is int && data.pagesCount >= 0 && data.pagesCount <= 1000000 &&
+             data.coveragePercent is int && data.coveragePercent >= 1 && data.coveragePercent <= 100 &&
+             data.deltaBottles is int && data.deltaBottles >= -1000 && data.deltaBottles <= 1000 &&
+             data.deltaPercent is int && data.deltaPercent >= -100 && data.deltaPercent <= 100 &&
+             (!('reason' in data) || (data.reason is string && data.reason.size() <= 200)) &&
+             (!('actorName' in data) || (data.actorName is string && data.actorName.size() <= 80)) &&
+             (!('actorRole' in data) || (data.actorRole is string && isValidRole(data.actorRole))) &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidWorkspaceMember(data, memberUid) {
+      return data.userId is string &&
+             data.userId == memberUid &&
+             isValidId(data.userId) &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+             (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 80)) &&
+             data.role is string && isValidRole(data.role) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidRequestStatus(status) {
+      return status in ['PENDING', 'APPROVED', 'REJECTED'];
+    }
+
+    function isValidStockRequest(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.userId == request.auth.uid &&
+             isValidId(data.inkId) &&
+             data.inkLabel is string && data.inkLabel.size() >= 1 && data.inkLabel.size() <= 120 &&
+             data.requestedBottles is int && data.requestedBottles >= 1 && data.requestedBottles <= 1000 &&
+             (!('reason' in data) || (data.reason is string && data.reason.size() <= 200)) &&
+             data.requesterUid is string && isValidId(data.requesterUid) &&
+             data.requesterName is string && data.requesterName.size() >= 1 && data.requesterName.size() <= 80 &&
+             data.status is string && isValidRequestStatus(data.status) &&
+             (!('reviewedByName' in data) || (data.reviewedByName is string && data.reviewedByName.size() <= 80)) &&
+             (!('reviewNote' in data) || (data.reviewNote is string && data.reviewNote.size() <= 200)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidSupplier(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.userId == request.auth.uid &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             (!('contactPerson' in data) || (data.contactPerson is string && data.contactPerson.size() <= 80)) &&
+             (!('phone' in data) || (data.phone is string && data.phone.size() <= 30)) &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 100)) &&
+             (!('address' in data) || (data.address is string && data.address.size() <= 160)) &&
+             data.leadTimeDays is int && data.leadTimeDays >= 0 && data.leadTimeDays <= 365 &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 300)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidPoStatus(status) {
+      return status in ['DRAFT', 'ORDERED', 'RECEIVED', 'CANCELLED'];
+    }
+
+    function isValidPurchaseOrder(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.userId == request.auth.uid &&
+             data.poNumber is string && data.poNumber.size() >= 3 && data.poNumber.size() <= 40 &&
+             (!('supplierId' in data) || (data.supplierId is string && data.supplierId.size() <= 128)) &&
+             data.supplierName is string && data.supplierName.size() >= 1 && data.supplierName.size() <= 80 &&
+             (!('supplierPhone' in data) || (data.supplierPhone is string && data.supplierPhone.size() <= 30)) &&
+             data.status is string && isValidPoStatus(data.status) &&
+             data.itemsJson is string && data.itemsJson.size() >= 2 && data.itemsJson.size() <= 20000 &&
+             data.totalBottles is int && data.totalBottles >= 1 && data.totalBottles <= 50000 &&
+             data.totalEstimatedCostIdr is int && data.totalEstimatedCostIdr >= 0 && data.totalEstimatedCostIdr <= 2000000000 &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 300)) &&
+             (!('createdByName' in data) || (data.createdByName is string && data.createdByName.size() <= 80)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidWarehouse(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.userId == request.auth.uid &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+             data.code is string && data.code.size() >= 1 && data.code.size() <= 24 &&
+             (!('address' in data) || (data.address is string && data.address.size() <= 160)) &&
+             data.defaultLocation is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidStockTransfer(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.userId == request.auth.uid &&
+             isValidId(data.sourceInkId) &&
+             isValidId(data.targetInkId) &&
+             data.inkLabel is string && data.inkLabel.size() >= 1 && data.inkLabel.size() <= 120 &&
+             data.fromWarehouse is string && data.fromWarehouse.size() >= 1 && data.fromWarehouse.size() <= 60 &&
+             data.toWarehouse is string && data.toWarehouse.size() >= 1 && data.toWarehouse.size() <= 60 &&
+             data.qtyBottles is int && data.qtyBottles >= 1 && data.qtyBottles <= 10000 &&
+             (!('serialNumbers' in data) || (data.serialNumbers is string && data.serialNumbers.size() <= 1000)) &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 200)) &&
+             (!('actorName' in data) || (data.actorName is string && data.actorName.size() <= 80)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidItemLoan(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.userId == request.auth.uid &&
+             isValidId(data.inkId) &&
+             data.inkLabel is string && data.inkLabel.size() >= 1 && data.inkLabel.size() <= 120 &&
+             data.borrowerName is string && data.borrowerName.size() >= 1 && data.borrowerName.size() <= 80 &&
+             (!('borrowerDivision' in data) || (data.borrowerDivision is string && data.borrowerDivision.size() <= 60)) &&
+             data.qtyBottles is int && data.qtyBottles >= 1 && data.qtyBottles <= 1000 &&
+             (!('serialNumbers' in data) || (data.serialNumbers is string && data.serialNumbers.size() <= 1000)) &&
+             data.status in ['BORROWED', 'RETURNED'] &&
+             data.dueDateMillis is int && data.dueDateMillis >= 0 && data.dueDateMillis <= 4102444800000 &&
+             data.returnedAtMillis is int && data.returnedAtMillis >= 0 && data.returnedAtMillis <= 4102444800000 &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 200)) &&
+             (!('actorName' in data) || (data.actorName is string && data.actorName.size() <= 80)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidProductBundle(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.userId == request.auth.uid &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             (!('bundleSku' in data) || (data.bundleSku is string && data.bundleSku.size() <= 60)) &&
+             data.itemsJson is string && data.itemsJson.size() >= 2 && data.itemsJson.size() <= 20000 &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 200)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidDeletedInventoryItem(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.userId == request.auth.uid &&
+             isValidId(data.originalInkId) &&
+             data.inkLabel is string && data.inkLabel.size() >= 1 && data.inkLabel.size() <= 120 &&
+             data.inkSnapshotJson is string && data.inkSnapshotJson.size() >= 2 && data.inkSnapshotJson.size() <= 150000 &&
+             (!('deletedByName' in data) || (data.deletedByName is string && data.deletedByName.size() <= 80)) &&
+             data.deletedAtMillis is int && data.deletedAtMillis >= 0 && data.deletedAtMillis <= 4102444800000 &&
+             data.expiresAtMillis is int && data.expiresAtMillis >= data.deletedAtMillis && data.expiresAtMillis <= 4102444800000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidBadStockRecord(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.userId == request.auth.uid &&
+             isValidId(data.inkId) &&
+             data.inkLabel is string && data.inkLabel.size() >= 1 && data.inkLabel.size() <= 120 &&
+             (!('supplierId' in data) || (data.supplierId is string && data.supplierId.size() <= 128)) &&
+             (!('supplierName' in data) || (data.supplierName is string && data.supplierName.size() <= 80)) &&
+             data.qtyBottles is int && data.qtyBottles >= 1 && data.qtyBottles <= 1000 &&
+             data.conditionType in ['DAMAGED', 'EXPIRED', 'RETURN_TO_SUPPLIER', 'REPLACED_BY_SUPPLIER'] &&
+             data.status in ['QUARANTINE', 'RETURNED_VENDOR', 'REPLACED', 'WRITTEN_OFF'] &&
+             (!('reason' in data) || (data.reason is string && data.reason.size() <= 200)) &&
+             (!('actorName' in data) || (data.actorName is string && data.actorName.size() <= 80)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidShiftProfile(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.userId == request.auth.uid &&
+             data.staffName is string && data.staffName.size() >= 1 && data.staffName.size() <= 80 &&
+             data.role is string && isValidRole(data.role) &&
+             data.pinHash is string && data.pinHash.size() >= 8 && data.pinHash.size() <= 128 &&
+             data.activeShift is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /workspace_members/{memberUid} {
+      allow get: if isSignedIn() && isValidId(memberUid) && (request.auth.uid == memberUid || isBootstrappedAdmin());
+      allow list: if isBootstrappedAdmin();
+      allow create: if isBootstrappedAdmin() &&
+                       isValidId(memberUid) &&
+                       incoming().keys().hasAll(['userId', 'email', 'role', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'email', 'displayName', 'role', 'createdAt', 'updatedAt']) &&
+                       isValidWorkspaceMember(incoming(), memberUid);
+      allow update: if isBootstrappedAdmin() &&
+                       isValidId(memberUid) &&
+                       isValidWorkspaceMember(incoming(), memberUid) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'role', 'updatedAt']);
+      allow delete: if isBootstrappedAdmin() && isValidId(memberUid);
+    }
+
+    match /users/{userId}/inks/{inkId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(inkId);
+      allow delete: if isOwner(userId) && isValidId(inkId) && isWorkspaceAdmin();
+
+      allow create: if isOwner(userId) &&
+                       isValidId(inkId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'brand', 'printerModel', 'inkCode', 'colorType',
+                         'stockBottles', 'currentLevelPercent', 'capacityMl',
+                         'yieldPagesPerUnit', 'lowStockThreshold', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'brand', 'printerModel', 'inkCode', 'colorType',
+                         'inkType', 'division', 'barcodeSku', 'rackLocation', 'warehouseName',
+                         'serialNumbersJson', 'photoBase64', 'unitPriceIdr',
+                         'stockBottles', 'currentLevelPercent', 'capacityMl',
+                         'yieldPagesPerUnit', 'lowStockThreshold', 'sheetRowId', 'extraSummary',
+                         'notes', 'baseUnitName', 'packUnitName', 'unitsPerPack',
+                         'batchCode', 'expiryDateMillis', 'supplierId',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidInkCartridge(incoming(), userId) &&
+                       (isWorkspaceAdmin() || !('unitPriceIdr' in incoming()) || incoming().unitPriceIdr == 0);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(inkId) &&
+                       isValidInkCartridge(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt && (
+                         // Quick stock adjust / opname / restock / PO / loan / bundle / return / transfer
+                         incoming().diff(existing()).affectedKeys().hasOnly(['stockBottles', 'updatedAt']) ||
+                         // Stock + serial numbers update (transfer / loan with S/N)
+                         incoming().diff(existing()).affectedKeys().hasOnly(['stockBottles', 'serialNumbersJson', 'updatedAt']) ||
+                         // Tank level update / cartridge replacement / print deduction
+                         incoming().diff(existing()).affectedKeys().hasOnly(['stockBottles', 'currentLevelPercent', 'updatedAt']) ||
+                         // Staff edit or sheet sync update (cannot touch unitPriceIdr)
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'brand', 'printerModel', 'inkCode', 'colorType', 'inkType', 'division',
+                           'barcodeSku', 'rackLocation', 'warehouseName', 'serialNumbersJson', 'photoBase64',
+                           'stockBottles', 'currentLevelPercent', 'capacityMl',
+                           'yieldPagesPerUnit', 'lowStockThreshold', 'sheetRowId', 'extraSummary',
+                           'notes', 'baseUnitName', 'packUnitName', 'unitsPerPack',
+                           'batchCode', 'expiryDateMillis', 'supplierId', 'updatedAt'
+                         ]) ||
+                         // Admin full edit including capital cost price
+                         (isWorkspaceAdmin() &&
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'brand', 'printerModel', 'inkCode', 'colorType', 'inkType', 'division',
+                            'barcodeSku', 'rackLocation', 'warehouseName', 'serialNumbersJson', 'photoBase64', 'unitPriceIdr',
+                            'stockBottles', 'currentLevelPercent', 'capacityMl',
+                            'yieldPagesPerUnit', 'lowStockThreshold', 'sheetRowId', 'extraSummary',
+                            'notes', 'baseUnitName', 'packUnitName', 'unitsPerPack',
+                            'batchCode', 'expiryDateMillis', 'supplierId', 'updatedAt'
+                          ]))
+                       );
+    }
+
+    match /users/{userId}/print_logs/{logId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(logId);
+      allow delete: if isOwner(userId) && isValidId(logId);
+      allow create: if isOwner(userId) && isValidId(logId);
+      allow update: if false;
+    }
+
+    match /users/{userId}/stock_requests/{requestId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(requestId);
+      allow delete: if isOwner(userId) && isValidId(requestId) && isWorkspaceAdmin();
+
+      allow create: if isOwner(userId) &&
+                       isValidId(requestId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'inkId', 'inkLabel', 'requestedBottles',
+                         'requesterUid', 'requesterName', 'status', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'inkId', 'inkLabel', 'requestedBottles',
+                         'reason', 'requesterUid', 'requesterName', 'status',
+                         'reviewedByName', 'reviewNote', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidStockRequest(incoming(), userId) &&
+                       incoming().status == 'PENDING' &&
+                       incoming().requesterUid == request.auth.uid &&
+                       exists(/databases/$(database)/documents/users/$(userId)/inks/$(incoming().inkId));
+
+      allow update: if isOwner(userId) &&
+                       isValidId(requestId) &&
+                       isWorkspaceAdmin() &&
+                       isValidStockRequest(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().inkId == existing().inkId &&
+                       incoming().requesterUid == existing().requesterUid &&
+                       existing().status == 'PENDING' &&
+                       incoming().status in ['APPROVED', 'REJECTED'] &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'status', 'reviewedByName', 'reviewNote', 'updatedAt'
+                       ]);
+    }
+
+    match /users/{userId}/suppliers/{supplierId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(supplierId);
+      allow delete: if isOwner(userId) && isValidId(supplierId) && isWorkspaceAdmin();
+
+      allow create: if isOwner(userId) &&
+                       isValidId(supplierId) &&
+                       incoming().keys().hasAll(['userId', 'name', 'leadTimeDays', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'name', 'contactPerson', 'phone', 'email',
+                         'address', 'leadTimeDays', 'notes', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidSupplier(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(supplierId) &&
+                       isValidSupplier(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'name', 'contactPerson', 'phone', 'email',
+                         'address', 'leadTimeDays', 'notes', 'updatedAt'
+                       ]);
+    }
+
+    match /users/{userId}/purchase_orders/{poId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(poId);
+      allow delete: if isOwner(userId) && isValidId(poId) && isWorkspaceAdmin();
+
+      allow create: if isOwner(userId) &&
+                       isValidId(poId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'poNumber', 'supplierName', 'status',
+                         'itemsJson', 'totalBottles', 'totalEstimatedCostIdr',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'poNumber', 'supplierId', 'supplierName',
+                         'supplierPhone', 'status', 'itemsJson', 'totalBottles',
+                         'totalEstimatedCostIdr', 'notes', 'createdByName',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidPurchaseOrder(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(poId) &&
+                       isValidPurchaseOrder(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'status', 'notes', 'supplierId', 'supplierName', 'supplierPhone',
+                         'itemsJson', 'totalBottles', 'totalEstimatedCostIdr', 'updatedAt'
+                       ]);
+    }
+
+    match /users/{userId}/warehouses/{warehouseId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(warehouseId);
+      allow delete: if isOwner(userId) && isValidId(warehouseId) && isWorkspaceAdmin();
+
+      allow create: if isOwner(userId) &&
+                       isValidId(warehouseId) &&
+                       incoming().keys().hasAll(['userId', 'name', 'code', 'defaultLocation', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'name', 'code', 'address', 'defaultLocation', 'createdAt', 'updatedAt']) &&
+                       isValidWarehouse(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(warehouseId) &&
+                       isValidWarehouse(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'name', 'code', 'address', 'defaultLocation', 'updatedAt'
+                       ]);
+    }
+
+    match /users/{userId}/stock_transfers/{transferId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(transferId);
+      allow delete: if isOwner(userId) && isValidId(transferId) && isWorkspaceAdmin();
+
+      allow create: if isOwner(userId) &&
+                       isValidId(transferId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'sourceInkId', 'targetInkId', 'inkLabel',
+                         'fromWarehouse', 'toWarehouse', 'qtyBottles', 'createdAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'sourceInkId', 'targetInkId', 'inkLabel',
+                         'fromWarehouse', 'toWarehouse', 'qtyBottles', 'serialNumbers',
+                         'notes', 'actorName', 'createdAt'
+                       ]) &&
+                       isValidStockTransfer(incoming(), userId);
+
+      allow update: if false;
+    }
+
+    match /users/{userId}/item_loans/{loanId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(loanId);
+      allow delete: if isOwner(userId) && isValidId(loanId) && isWorkspaceAdmin();
+
+      allow create: if isOwner(userId) &&
+                       isValidId(loanId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'inkId', 'inkLabel', 'borrowerName', 'qtyBottles',
+                         'status', 'dueDateMillis', 'returnedAtMillis', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'inkId', 'inkLabel', 'borrowerName', 'borrowerDivision',
+                         'qtyBottles', 'serialNumbers', 'status', 'dueDateMillis',
+                         'returnedAtMillis', 'notes', 'actorName', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidItemLoan(incoming(), userId) &&
+                       incoming().status == 'BORROWED';
+
+      allow update: if isOwner(userId) &&
+                       isValidId(loanId) &&
+                       isValidItemLoan(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'status', 'returnedAtMillis', 'notes', 'updatedAt'
+                       ]);
+    }
+
+    match /users/{userId}/bundles/{bundleId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(bundleId);
+      allow delete: if isOwner(userId) && isValidId(bundleId) && isWorkspaceAdmin();
+
+      allow create: if isOwner(userId) &&
+                       isValidId(bundleId) &&
+                       incoming().keys().hasAll(['userId', 'name', 'itemsJson', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'name', 'bundleSku', 'itemsJson', 'notes', 'createdAt', 'updatedAt']) &&
+                       isValidProductBundle(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(bundleId) &&
+                       isValidProductBundle(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'name', 'bundleSku', 'itemsJson', 'notes', 'updatedAt'
+                       ]);
+    }
+
+    match /users/{userId}/recycle_bin/{trashId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(trashId);
+      allow delete: if isOwner(userId) && isValidId(trashId) && isWorkspaceAdmin();
+
+      allow create: if isOwner(userId) &&
+                       isValidId(trashId) &&
+                       isWorkspaceAdmin() &&
+                       incoming().keys().hasAll([
+                         'userId', 'originalInkId', 'inkLabel', 'inkSnapshotJson',
+                         'deletedAtMillis', 'expiresAtMillis', 'createdAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'originalInkId', 'inkLabel', 'inkSnapshotJson',
+                         'deletedByName', 'deletedAtMillis', 'expiresAtMillis', 'createdAt'
+                       ]) &&
+                       isValidDeletedInventoryItem(incoming(), userId);
+
+      allow update: if false;
+    }
+
+    match /users/{userId}/bad_stock/{recordId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(recordId);
+      allow delete: if isOwner(userId) && isValidId(recordId) && isWorkspaceAdmin();
+
+      allow create: if isOwner(userId) &&
+                       isValidId(recordId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'inkId', 'inkLabel', 'qtyBottles',
+                         'conditionType', 'status', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'inkId', 'inkLabel', 'supplierId', 'supplierName',
+                         'qtyBottles', 'conditionType', 'status', 'reason', 'actorName',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidBadStockRecord(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(recordId) &&
+                       isValidBadStockRecord(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'status', 'conditionType', 'supplierId', 'supplierName', 'reason', 'updatedAt'
+                       ]);
+    }
+
+    match /users/{userId}/shift_profiles/{profileId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(profileId);
+      allow delete: if isOwner(userId) && isValidId(profileId) && isWorkspaceAdmin();
+
+      allow create: if isOwner(userId) &&
+                       isValidId(profileId) &&
+                       incoming().keys().hasAll(['userId', 'staffName', 'role', 'pinHash', 'activeShift', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'staffName', 'role', 'pinHash', 'activeShift', 'createdAt', 'updatedAt']) &&
+                       isValidShiftProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(profileId) &&
+                       isValidShiftProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'staffName', 'role', 'pinHash', 'activeShift', 'updatedAt'
+                       ]);
+    }
+  }
+}
