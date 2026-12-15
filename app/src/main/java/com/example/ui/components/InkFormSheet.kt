@@ -1218,7 +1218,8 @@ fun InkFormSheet(
                                     serialJson,
                                     wholesalePrice,
                                     retailPrice,
-                                    taxIncluded
+                                    taxIncluded,
+                                    syncToSheet
                                 )
                             }
                         }
