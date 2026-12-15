@@ -1111,20 +1111,22 @@ fun InkFormSheet(
                 )
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Checkbox(
-                    checked = syncToSheet,
-                    onCheckedChange = { syncToSheet = it },
-                    modifier = Modifier.testTag("sync_to_sheet_checkbox")
-                )
-                Text(
-                    text = "Simpan & Sinkronkan ke Google Sheet",
-                    style = MaterialTheme.typography.bodyMedium
-                )
+            if (!isEditing) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Checkbox(
+                        checked = syncToSheet,
+                        onCheckedChange = { syncToSheet = it },
+                        modifier = Modifier.testTag("sync_to_sheet_checkbox")
+                    )
+                    Text(
+                        text = "Simpan & Sinkronkan ke Google Sheet",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
             }
 
             Row(
