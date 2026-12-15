@@ -619,6 +619,7 @@ class InkInventoryViewModel(
         wholesalePriceIdr: Long = 0L,
         retailPriceIdr: Long = 0L,
         taxIncluded: Boolean = true,
+        syncToSheet: Boolean = true,
         onSuccess: () -> Unit
     ) {
         val canEditPrice = effectiveRole.value == UserRole.ADMIN
@@ -667,23 +668,25 @@ class InkInventoryViewModel(
                 )
             }
             if (result.isSuccess) {
-                viewModelScope.launch(Dispatchers.IO) {
-                    try {
-                        val activeUrl = settingsManager?.appsScriptUrl?.value?.ifBlank { LixilSheetConfig.APPS_SCRIPT_URL } ?: LixilSheetConfig.APPS_SCRIPT_URL
-                        val pushRes = syncService.pushItemToAppsScript(
-                            scriptUrl = activeUrl,
-                            brand = brand,
-                            printerModel = printerModel,
-                            inkCode = inkCode,
-                            colorType = colorType.displayName,
-                            inkType = inkType.label,
-                            division = division
-                        )
-                        pushRes.onFailure { err ->
-                            _controls.update { it.copy(snackbarMessage = "Tersimpan lokal, gagal kirim ke Sheet: ${err.localizedMessage}") }
+                if (syncToSheet) {
+                    viewModelScope.launch(Dispatchers.IO) {
+                        try {
+                            val activeUrl = settingsManager?.appsScriptUrl?.value?.ifBlank { LixilSheetConfig.APPS_SCRIPT_URL } ?: LixilSheetConfig.APPS_SCRIPT_URL
+                            val pushRes = syncService.pushItemToAppsScript(
+                                scriptUrl = activeUrl,
+                                brand = brand,
+                                printerModel = printerModel,
+                                inkCode = inkCode,
+                                colorType = colorType.displayName,
+                                inkType = inkType.label,
+                                division = division
+                            )
+                            pushRes.onFailure { err ->
+                                _controls.update { it.copy(snackbarMessage = "Tersimpan lokal, gagal kirim ke Sheet: ${err.localizedMessage}") }
+                            }
+                        } catch (e: Exception) {
+                            _controls.update { it.copy(snackbarMessage = "Tersimpan lokal, gagal kirim ke Sheet: ${e.localizedMessage}") }
                         }
-                    } catch (e: Exception) {
-                        _controls.update { it.copy(snackbarMessage = "Tersimpan lokal, gagal kirim ke Sheet: ${e.localizedMessage}") }
                     }
                 }
                 dispatchIntegrationHooks(

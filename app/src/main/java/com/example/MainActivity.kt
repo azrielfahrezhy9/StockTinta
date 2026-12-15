@@ -915,7 +915,7 @@ private fun TintaStokMainWorkspace(
                 editingInk = null
                 catalogSelection = null
             },
-            onSave = { brand, model, code, color, inkType, division, barcodeSku, rackLocation, photoBase64, unitPriceIdr, stock, level, capMl, yieldPages, threshold, notes, baseUnit, packUnit, perPack, batchCode, expiryMillis, supplierId, warehouseName, serialNumbersJson, wholesalePriceIdr, retailPriceIdr, taxIncluded ->
+            onSave = { brand, model, code, color, inkType, division, barcodeSku, rackLocation, photoBase64, unitPriceIdr, stock, level, capMl, yieldPages, threshold, notes, baseUnit, packUnit, perPack, batchCode, expiryMillis, supplierId, warehouseName, serialNumbersJson, wholesalePriceIdr, retailPriceIdr, taxIncluded, syncToSheet ->
                 if (currentEditing == null) {
                     viewModel.addInk(
                         brand = brand,
@@ -945,6 +945,7 @@ private fun TintaStokMainWorkspace(
                         wholesalePriceIdr = wholesalePriceIdr,
                         retailPriceIdr = retailPriceIdr,
                         taxIncluded = taxIncluded,
+                        syncToSheet = syncToSheet,
                         onSuccess = {
                             showFormSheet = false
                             editingInk = null
